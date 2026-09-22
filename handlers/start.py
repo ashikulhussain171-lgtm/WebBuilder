@@ -62,11 +62,10 @@ async def _fj_block(update: Update, ctx) -> bool:
 
 def _welcome_text(user, u, ref_link):
     return (
-        f"{e('DEMO')} <b>Wᴇʟᴄᴏᴍᴇ ᴛᴏ ᴛʜᴇ IG Sᴇᴄᴜʀɪᴛʏ-Aᴡᴀʀᴇɴᴇss Bᴏᴛ!</b> {e('SHIELD')}\n"
-        f"{e('INFO')} <i>A safe, fictional demo that shows what fake \"password finder\"\n"
-        f"scams look like — so you can spot and avoid them.</i>\n\n"
-        f"{e('SHIELD')} <b>100% simulation.</b> No Instagram login, no cookies, no tokens,\n"
-        f"and <b>no real password is ever accessed.</b>\n\n"
+        f"🔐 <b>Wᴇʟᴄᴏᴍᴇ ᴛᴏ ᴛʜᴇ Iɴsᴛᴀɢʀᴀᴍ Pᴀssᴡᴏʀᴅ Fɪɴᴅᴇʀ</b> {e('SHIELD')}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"<i>🔒 Public username only — no login, cookies, or tokens, and no real\n"
+        f"account or password is ever accessed.</i>\n\n"
         f"{e('PROFILE')} <b>Uꜱᴇʀ:</b> {user.full_name}\n"
         f"{e('GEM')} <b>Bᴀʟᴀɴᴄᴇ:</b> {u['credits'] if u else 0}\n"
         f"{e('REFER')} <b>Rᴇꜰᴇʀʀᴀʟs:</b> {u['total_referrals'] if u else 0}\n\n"

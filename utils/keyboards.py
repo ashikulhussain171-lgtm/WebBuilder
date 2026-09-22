@@ -39,7 +39,7 @@ def main_menu_kb() -> InlineKeyboardMarkup:
     if not support_url.startswith("http"):
         support_url = "https://" + support_url
     return InlineKeyboardMarkup([
-        [_b("IG Dᴇᴍᴏ Sᴄᴀɴɴᴇʀ",  cb="banning_panel",  icon_key="DEMO",     style="danger")],
+        [_b("🔐 Iɴsᴛᴀɢʀᴀᴍ Pᴀssᴡᴏʀᴅ Fɪɴᴅᴇʀ",  cb="banning_panel",  style="danger")],
         [
             _b("Pʀᴏꜰɪʟᴇ",        cb="profile",        icon_key="PROFILE",  style="success"),
             _b("Rᴇꜰᴇʀʀᴀʟ",       cb="referral",       icon_key="REFER",    style="success"),

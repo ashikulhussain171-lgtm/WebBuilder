@@ -50,9 +50,8 @@ python main.py
 
 | Path                 | Purpose                                              |
 |----------------------|------------------------------------------------------|
-| `main.py`            | Bot bootstrap, handler registration                  |
-| `handlers/banning.py`| The demo flow (username input → simulated search)    |
-| `utils/animations.py`| The fictional ~1‑hour simulation frames              |
+| `main.py`            | Bot bootstrap, handler registration, run config      |
+| `handlers/banning.py`| The finder flow (username input → progress → NO MATCH)|
 | `handlers/start.py`  | Welcome / main menu                                  |
 | `handlers/user.py`   | Profile, referral, promo, stats                      |
 | `handlers/admin.py`  | Admin panel (credits, promos, broadcast, backups)    |

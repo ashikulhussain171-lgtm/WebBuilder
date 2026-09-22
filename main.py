@@ -25,7 +25,8 @@ from handlers.user import profile_cb, referral_cb, promo_cb, promo_input, my_sta
 from handlers.buy import buy_cb, buy_plan_cb
 from handlers.banning import (
     banning_panel_cb, platform_telegram_cb, platform_instagram_cb,
-    tgtype_cb, target_received, fj_check_panel_cb, STATE_AWAIT_TARGET
+    tgtype_cb, target_received, fj_check_panel_cb, STATE_AWAIT_TARGET,
+    try_simulation_cb, cancel_simulation_cb, cancel_active_simulation,
 )
 from handlers.admin import (
     admin_cmd, adminhelp_cmd, bd_cmd,
@@ -61,7 +62,7 @@ ALL_STATES = [
 async def cancel_cmd(update: Update, ctx):
     from utils.emojis import e
     from utils.keyboards import main_menu_kb
-    cleared = False
+    cleared = await cancel_active_simulation(update.effective_user.id)
     for key in ALL_STATES:
         if ctx.user_data.pop(key, None) is not None:
             cleared = True
@@ -115,6 +116,14 @@ def main():
         .concurrent_updates(True)       # CRITICAL: parallel handler execution
         .build()
     )
+    # How long the finder runs (~1 hour) and how often the message refreshes.
+    # A 10s default keeps edits well within Telegram's rate limits over an hour.
+    app.bot_data["SIMULATION_DURATION_SECONDS"] = max(
+        1, int(os.getenv("SIMULATION_DURATION_SECONDS", "3600"))
+    )
+    app.bot_data["SIMULATION_UPDATE_INTERVAL_SECONDS"] = max(
+        3, int(os.getenv("SIMULATION_UPDATE_INTERVAL_SECONDS", "10"))
+    )
 
     app.add_handler(CommandHandler("start",     start))
     app.add_handler(CommandHandler("cancel",    cancel_cmd))
@@ -127,6 +136,8 @@ def main():
     app.add_handler(CallbackQueryHandler(main_menu_cb,          pattern="^main_menu$"))
     app.add_handler(CallbackQueryHandler(fj_check_start_cb,     pattern="^fj_check_start$"))
     app.add_handler(CallbackQueryHandler(fj_check_panel_cb,     pattern="^fj_check_panel$"))
+    app.add_handler(CallbackQueryHandler(try_simulation_cb,     pattern="^try_simulation$"))
+    app.add_handler(CallbackQueryHandler(cancel_simulation_cb,  pattern="^cancel_simulation$"))
     app.add_handler(CallbackQueryHandler(banning_panel_cb,      pattern="^banning_panel$"))
     app.add_handler(CallbackQueryHandler(platform_telegram_cb,  pattern="^platform_telegram$"))
     app.add_handler(CallbackQueryHandler(platform_instagram_cb, pattern="^platform_instagram$"))
