@@ -25,7 +25,10 @@ from time import monotonic
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
-from database.db import deduct_credits, get_attack_cost, get_credits, log_attack, upsert_user
+from database.db import (
+    deduct_credits, get_attack_cost, get_credits, log_attack, upsert_user,
+    get_simulation_duration,
+)
 from handlers.start import _fj_block
 from utils.keyboards import cancel_input_kb, main_menu_kb
 
@@ -88,13 +91,6 @@ def _stage(percent: int) -> tuple[str, str]:
         if percent >= threshold:
             emoji, text = s_emoji, s_text
     return emoji, text
-
-
-def _duration(ctx: ContextTypes.DEFAULT_TYPE) -> int:
-    try:
-        return max(1, int(ctx.application.bot_data.get("SIMULATION_DURATION_SECONDS", 3600)))
-    except (TypeError, ValueError):
-        return 3600
 
 
 def _interval(ctx: ContextTypes.DEFAULT_TYPE) -> int:
@@ -226,11 +222,11 @@ async def tgtype_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 # ── run / retry / cancel ────────────────────────────────────────────────────────
 
-async def _start_job(ctx, user_id: int, chat_id: int, message_id: int, username: str):
+async def _start_job(ctx, user_id: int, chat_id: int, message_id: int, username: str, duration: int):
     """Register and launch the background finder task (caller holds the lock)."""
     TARGETS[user_id] = username
     task = asyncio.create_task(
-        _run_simulation(ctx, user_id, chat_id, message_id, username)
+        _run_simulation(ctx, user_id, chat_id, message_id, username, duration)
     )
     SIMULATIONS[user_id] = task
 
@@ -277,6 +273,7 @@ async def target_received(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             return
         await deduct_credits(user.id, cost)
         await log_attack(user.id, "instagram", username, "finder")
+        duration = await get_simulation_duration()
         try:
             message = await update.message.reply_text(
                 f"🔐 <b>Instagram Password Finder</b>\n{SEP}\n\n"
@@ -287,7 +284,7 @@ async def target_received(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             )
         except Exception:
             return
-        await _start_job(ctx, user.id, message.chat_id, message.message_id, username)
+        await _start_job(ctx, user.id, message.chat_id, message.message_id, username, duration)
 
 
 async def try_simulation_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -323,6 +320,7 @@ async def try_simulation_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             return
         await deduct_credits(user_id, cost)
         await log_attack(user_id, "instagram", username, "finder")
+        duration = await get_simulation_duration()
         try:
             message = await q.edit_message_text(
                 f"🔐 <b>Instagram Password Finder</b>\n{SEP}\n\n"
@@ -333,12 +331,12 @@ async def try_simulation_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             )
         except Exception:
             return
-        await _start_job(ctx, user_id, message.chat_id, message.message_id, username)
+        await _start_job(ctx, user_id, message.chat_id, message.message_id, username, duration)
 
 
-async def _run_simulation(ctx, user_id: int, chat_id: int, message_id: int, username: str):
+async def _run_simulation(ctx, user_id: int, chat_id: int, message_id: int, username: str, duration: int):
     started = monotonic()
-    duration = _duration(ctx)
+    duration = max(1, int(duration))
     interval = _interval(ctx)
     tick = 0
     try:

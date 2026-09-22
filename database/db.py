@@ -467,6 +467,28 @@ async def get_attack_cost() -> int:
     return int(os.getenv("CREDITS_PER_ATTACK", "4"))
 
 
+# ── Password Finder Timer ─────────────────────────────────────────────────────
+
+# Clamp bounds for the finder run length (5 seconds … 24 hours).
+SIM_DURATION_MIN = 5
+SIM_DURATION_MAX = 86400
+
+
+async def get_simulation_duration() -> int:
+    """Dynamic run length (seconds) for the password finder, admin-configurable.
+
+    Priority: DB setting → SIMULATION_DURATION_SECONDS env → 3600. Always
+    clamped to [SIM_DURATION_MIN, SIM_DURATION_MAX].
+    """
+    val = await get_setting("simulation_duration_seconds")
+    if val is None:
+        val = os.getenv("SIMULATION_DURATION_SECONDS", "3600")
+    try:
+        seconds = int(val)
+    except (ValueError, TypeError):
+        seconds = 3600
+    return max(SIM_DURATION_MIN, min(SIM_DURATION_MAX, seconds))
+
 
 # ── Force Join Channels ───────────────────────────────────────────────────────
 

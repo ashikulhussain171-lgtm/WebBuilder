@@ -5,6 +5,7 @@ Only OWNER (first ADMIN_IDS entry) can use /backup and /restore.
 
 import os
 import io
+import re
 import json
 import asyncio
 import logging
@@ -21,6 +22,7 @@ from database.db import (
     create_full_backup, restore_from_backup,
     get_all_admin_ids,
     get_buy_enabled, set_buy_enabled,
+    get_simulation_duration, SIM_DURATION_MIN, SIM_DURATION_MAX,
 )
 from utils.keyboards import back_kb, cancel_input_kb
 from utils.emojis import e
@@ -37,6 +39,7 @@ STATE_RMCREDITS    = "adm_rmcredits_input"
 STATE_ADDCHANNEL   = "adm_addchannel_input"
 STATE_RMCHANNEL    = "adm_rmchannel_input"
 STATE_ATTACKCREDIT = "adm_attackcredit_input"
+STATE_SIMTIME      = "adm_simtime_input"
 STATE_RESTORE      = "adm_restore_confirm"
 
 
@@ -45,9 +48,44 @@ def _clear_input_states(ctx: ContextTypes.DEFAULT_TYPE):
         STATE_PROMO, STATE_ADDADMIN, STATE_RMADMIN,
         STATE_BCAST, STATE_ADDCREDITS, STATE_RMCREDITS,
         STATE_ADDCHANNEL, STATE_RMCHANNEL, STATE_ATTACKCREDIT,
-        STATE_RESTORE, "promo_await_input", "ban_await_target"
+        STATE_SIMTIME, STATE_RESTORE, "promo_await_input", "ban_await_target"
     ):
         ctx.user_data.pop(s, None)
+
+
+# ── Timer parsing / formatting (seconds · minutes · hours) ────────────────────
+_DURATION_UNITS = {
+    "h": 3600, "hr": 3600, "hrs": 3600, "hour": 3600, "hours": 3600,
+    "m": 60, "min": 60, "mins": 60, "minute": 60, "minutes": 60,
+    "s": 1, "sec": 1, "secs": 1, "second": 1, "seconds": 1, "": 1,
+}
+
+
+def parse_duration(text: str) -> int | None:
+    """Parse '90', '30s', '5m', '2h', '1h30m' → total seconds (None if invalid)."""
+    tokens = re.findall(r"(\d+)\s*([a-zA-Z]*)", (text or "").strip().lower())
+    total = 0
+    found = False
+    for num, unit in tokens:
+        if unit not in _DURATION_UNITS:
+            return None
+        total += int(num) * _DURATION_UNITS[unit]
+        found = True
+    return total if found and total > 0 else None
+
+
+def format_duration(seconds: int) -> str:
+    seconds = max(0, int(seconds))
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    parts = []
+    if h:
+        parts.append(f"{h}h")
+    if m:
+        parts.append(f"{m}m")
+    if s or not parts:
+        parts.append(f"{s}s")
+    return " ".join(parts)
 
 
 # ── Owner check ───────────────────────────────────────────────────────────────
@@ -140,7 +178,10 @@ async def admin_panel_kb_full(ctx) -> InlineKeyboardMarkup:
             _b("Aᴅᴅ Cʜᴀɴɴᴇʟ",      cb="adm_addchannel",    icon_key="CHANNEL"),
             _b("Rᴇᴍ Cʜᴀɴɴᴇʟ",      cb="adm_rmchannel",     icon_key="CROSS"),
         ],
-        [_b("Sᴇᴛ Aᴛᴛᴀᴄᴋ Cʀᴇᴅɪᴛ",  cb="adm_attackcredit",  icon_key="LIGHTNING")],
+        [
+            _b("Sᴇᴛ Cᴏsᴛ",           cb="adm_attackcredit",  icon_key="LIGHTNING"),
+            _b("Sᴇᴛ Tɪᴍᴇʀ",          cb="adm_simtime",       icon_key="TIME"),
+        ],
         [_b("Usᴇʀ Lɪsᴛ",            cb="adm_userlist",      icon_key="PROFILE")],
         [
             _b("Tᴏᴘ Rᴇꜰᴇʀʀᴀʟs",    cb="adm_toprefs",       icon_key="CROWN"),
@@ -692,6 +733,29 @@ async def adm_attackcredit_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 @admin_only
+async def adm_simtime_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    _clear_input_states(ctx)
+    current = await get_simulation_duration()
+    await q.edit_message_text(
+        f"{e('TIME')} <b>Sᴇᴛ Fɪɴᴅᴇʀ Tɪᴍᴇʀ</b>\n━━━━━━━━━━━━━━\n\n"
+        f"Cᴜʀʀᴇɴᴛ: <code>{format_duration(current)}</code> "
+        f"(<code>{current}s</code>)\n\n"
+        f"Sᴇɴᴅ ᴀ ɴᴇᴡ ᴅᴜʀᴀᴛɪᴏɴ. Exᴀᴍᴘʟᴇs:\n"
+        f"  • <code>30s</code>  — 30 seconds\n"
+        f"  • <code>1m</code>   — 1 minute\n"
+        f"  • <code>90</code>   — 90 seconds\n"
+        f"  • <code>1h</code>   — 1 hour\n"
+        f"  • <code>1h30m</code> — 1 hour 30 min\n\n"
+        f"<i>Allowed range: {format_duration(SIM_DURATION_MIN)} – "
+        f"{format_duration(SIM_DURATION_MAX)}. Use /cancel to abort.</i>",
+        parse_mode="HTML", reply_markup=cancel_input_kb()
+    )
+    ctx.user_data[STATE_SIMTIME] = True
+
+
+@admin_only
 async def adm_download_html_cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer("Generating report...", show_alert=False)
@@ -887,6 +951,26 @@ async def admin_text_router(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             )
         except ValueError:
             await update.message.reply_text(f"{e('CROSS')} Sᴇɴᴅ ᴀ ᴘᴏsɪᴛɪᴠᴇ ɴᴜᴍʙᴇʀ.", parse_mode="HTML")
+
+    elif ctx.user_data.pop(STATE_SIMTIME, False):
+        seconds = parse_duration(update.message.text)
+        if seconds is None:
+            await update.message.reply_text(
+                f"{e('CROSS')} Iɴᴠᴀʟɪᴅ ꜰᴏʀᴍᴀᴛ. Tʀʏ <code>30s</code>, <code>5m</code>, "
+                f"<code>1h</code>, ᴏʀ <code>1h30m</code>.",
+                parse_mode="HTML"
+            )
+            return
+        clamped = max(SIM_DURATION_MIN, min(SIM_DURATION_MAX, seconds))
+        await set_setting("simulation_duration_seconds", clamped)
+        # Keep the in-memory fallback in sync so it takes effect immediately.
+        ctx.application.bot_data["SIMULATION_DURATION_SECONDS"] = clamped
+        note = "" if clamped == seconds else f"\n<i>Adjusted into allowed range.</i>"
+        await update.message.reply_text(
+            f"{e('CHECK')} Fɪɴᴅᴇʀ ᴛɪᴍᴇʀ sᴇᴛ ᴛᴏ <code>{format_duration(clamped)}</code> "
+            f"(<code>{clamped}s</code>).{note}",
+            parse_mode="HTML", reply_markup=back_kb("admin_panel")
+        )
 
     elif ctx.user_data.pop(STATE_BCAST, False):
         await _do_broadcast(update, ctx, update.message)

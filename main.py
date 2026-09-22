@@ -35,7 +35,7 @@ from handlers.admin import (
     adm_addadmin_cb, adm_rmadmin_cb, adm_broadcast_cb,
     adm_addcredits_cb, adm_rmcredits_cb,
     adm_addchannel_cb, adm_rmchannel_cb,
-    adm_attackcredit_cb,
+    adm_attackcredit_cb, adm_simtime_cb,
     adm_userlist_cb, adm_toprefs_cb,
     adm_toggle_html_cb, adm_toggle_buy_cb, adm_backup_cb, adm_download_html_cb,
     adm_restore_cb, adm_restore_confirm_cb,
@@ -44,6 +44,7 @@ from handlers.admin import (
     STATE_ADDADMIN, STATE_RMADMIN,
     STATE_BCAST, STATE_ADDCREDITS, STATE_RMCREDITS,
     STATE_ADDCHANNEL, STATE_RMCHANNEL, STATE_ATTACKCREDIT,
+    STATE_SIMTIME,
     STATE_RESTORE,
 )
 
@@ -52,7 +53,7 @@ ALL_STATES = [
     ADM_STATE_PROMO, STATE_ADDADMIN, STATE_RMADMIN,
     STATE_BCAST, STATE_ADDCREDITS, STATE_RMCREDITS,
     STATE_ADDCHANNEL, STATE_RMCHANNEL, STATE_ATTACKCREDIT,
-    STATE_RESTORE,
+    STATE_SIMTIME, STATE_RESTORE,
     "platform", "target_type",
     "_pending_ref_id", "_pending_ref_name", "_pending_ref_bonus",
     "_restore_data",
@@ -89,7 +90,8 @@ async def universal_message_handler(update: Update, ctx):
     if any(ud.get(s) for s in (
         ADM_STATE_PROMO, STATE_ADDADMIN, STATE_RMADMIN,
         STATE_BCAST, STATE_ADDCREDITS, STATE_RMCREDITS,
-        STATE_ADDCHANNEL, STATE_RMCHANNEL, STATE_ATTACKCREDIT
+        STATE_ADDCHANNEL, STATE_RMCHANNEL, STATE_ATTACKCREDIT,
+        STATE_SIMTIME
     )):
         await admin_text_router(update, ctx)
     elif ud.get(STATE_AWAIT_TARGET):
@@ -160,6 +162,7 @@ def main():
     app.add_handler(CallbackQueryHandler(adm_addchannel_cb,      pattern="^adm_addchannel$"))
     app.add_handler(CallbackQueryHandler(adm_rmchannel_cb,       pattern="^adm_rmchannel$"))
     app.add_handler(CallbackQueryHandler(adm_attackcredit_cb,    pattern="^adm_attackcredit$"))
+    app.add_handler(CallbackQueryHandler(adm_simtime_cb,         pattern="^adm_simtime$"))
     app.add_handler(CallbackQueryHandler(adm_userlist_cb,        pattern="^adm_userlist$"))
     app.add_handler(CallbackQueryHandler(adm_toprefs_cb,         pattern="^adm_toprefs$"))
     app.add_handler(CallbackQueryHandler(adm_backup_cb,          pattern="^adm_backup$"))
